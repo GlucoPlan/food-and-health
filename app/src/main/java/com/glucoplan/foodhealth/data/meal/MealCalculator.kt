@@ -24,7 +24,10 @@ object MealCalculator {
                     item.pieces == null -> NumberText.parse(item.weight)
                     pieces != null && pieceWeight != null -> PieceWeight.toGrams(pieces, pieceWeight)
                     else -> null
-                }?.takeIf { it > 0 }
+                }?.takeIf { it.isFinite() && it > 0 }
+                val portion = if (product != null && grams != null) {
+                    Nutrition.portion(product, grams).takeIf { it.hasValidMacros() }
+                } else null
                 ResolvedItem(
                     key = item.key, type = item.type, refId = item.refId,
                     name = product?.name ?: "Неизвестный продукт",
@@ -33,15 +36,19 @@ object MealCalculator {
                     grams = grams,
                     pieces = pieces.takeIf { item.pieces != null },
                     pieceWeightG = product?.pieceWeightG,
-                    portion = if (product != null && grams != null) Nutrition.portion(product, grams) else null,
+                    portion = portion,
                     dishId = null,
                     cookedAt = null,
+                    compositionComplete = portion != null,
                 )
             }
 
             MealItemType.DISH -> {
                 val version = versions[item.refId]
                 val grams = NumberText.parse(item.weight)?.takeIf { it > 0 }
+                val portion = if (version != null && grams != null) {
+                    dishPortion(version.per100, grams).takeIf { it.hasValidMacros() }
+                } else null
                 ResolvedItem(
                     key = item.key, type = item.type, refId = item.refId,
                     name = version?.dishName ?: "Неизвестное блюдо",
@@ -50,9 +57,10 @@ object MealCalculator {
                     grams = grams,
                     pieces = null,
                     pieceWeightG = null,
-                    portion = if (version != null && grams != null) dishPortion(version.per100, grams) else null,
+                    portion = portion,
                     dishId = version?.dishId,
                     cookedAt = version?.createdAt,
+                    compositionComplete = portion != null && version?.compositionComplete == true,
                 )
             }
         }
@@ -63,6 +71,12 @@ object MealCalculator {
     /** Итоги приёма: сумма порций с известным весом. */
     fun total(items: List<ResolvedItem>): Nutrition =
         items.mapNotNull { it.portion }.fold(Nutrition.ZERO) { acc, n -> acc + n }
+
+    /** Для новых описательных показателей: неполный приём не превращаем в нулевой. */
+    fun completeTotal(items: List<ResolvedItem>): Nutrition? =
+        if (items.isNotEmpty() && items.all { it.compositionComplete && it.portion != null }) {
+            total(items).takeIf { it.hasValidMacros() }
+        } else null
 }
 
 /** Ключи ошибок: «items», «time», «glucose», «dose», «item:<key>». */
@@ -85,6 +99,7 @@ object MealValidator {
             when {
                 item.missing -> put(MealField.item(item.key), "Нет в базе")
                 item.grams == null -> put(MealField.item(item.key), "Вес больше 0")
+                item.portion == null -> put(MealField.item(item.key), "Некорректные КБЖУ позиции")
             }
         }
         if (eatenAt != null && eatenAt > now + CLOCK_SLACK_MS) put(MealField.TIME, "Время в будущем")

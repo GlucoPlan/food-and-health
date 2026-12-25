@@ -55,4 +55,6 @@ data class ResolvedItem(
     val portion: Nutrition?,
     val dishId: String?,
     val cookedAt: Long?,
+    /** Все известные составляющие позиции учтены; не оценка точности этикетки. */
+    val compositionComplete: Boolean,
 )

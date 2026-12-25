@@ -232,6 +232,16 @@ private fun MealCard(meal: HistoryMeal, sd1: Profile?, onClick: () -> Unit) {
             )
             if (sd1 != null) {
                 Text(sd1Line(meal, sd1), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                val recorded = meal.recordedTotal
+                val energy = recorded?.fatProteinEnergyKcal()
+                Text(
+                    if (recorded != null && energy != null) {
+                        "Последний снимок: " + nutritionLine(recorded) +
+                            " · Энергия Б+Ж ${NumberText.format(energy, 0)} ккал. Полнота не проверена."
+                    } else "Сохранённый снимок КБЖУ недоступен",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

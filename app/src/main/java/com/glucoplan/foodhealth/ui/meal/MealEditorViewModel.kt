@@ -55,6 +55,8 @@ data class MealUi(
     val eatenAt: Long? = null,
     val rows: List<MealRow> = emptyList(),
     val total: Nutrition = Nutrition.ZERO,
+    /** null означает, что показатель нельзя вычислить по всем позициям. */
+    val fatProteinEnergyKcal: Double? = null,
     val errors: Map<String, String> = emptyMap(),
     val pending: PendingAdd? = null,
     /** Позиция, для которой выбирают другую варку, и варки её блюда. */
@@ -136,6 +138,7 @@ abstract class MealEditorViewModel(
                     MealRow(r, item.pieces ?: item.weight, item.pieces != null, t.errors[MealField.item(item.key)])
                 },
                 total = MealCalculator.total(resolved),
+                fatProteinEnergyKcal = MealCalculator.completeTotal(resolved)?.fatProteinEnergyKcal(),
                 errors = t.errors,
                 pending = t.pending,
                 versionChoiceKey = t.versionChoice?.first,

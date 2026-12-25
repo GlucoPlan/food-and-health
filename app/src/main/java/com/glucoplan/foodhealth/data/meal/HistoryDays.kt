@@ -17,6 +17,8 @@ data class HistoryMeal(
     /** Дневник СД1; показываются, только если у профиля включён дневник. */
     val glucose: Double? = null,
     val insulinDose: Double? = null,
+    /** Последний сохранённый снимок КБЖУ (без витаминов); полнота исторически не фиксировалась. */
+    val recordedTotal: Nutrition? = null,
 )
 
 /** День истории: [dayStart] — местная полночь. */
@@ -37,6 +39,22 @@ object HistoryDays {
             null -> null
         }
         return live ?: Nutrition(item.snapshotKcal, item.snapshotProtein, item.snapshotFat, item.snapshotCarbs)
+    }
+
+    /**
+     * Для ретроспективы: только снимки, независимо от изменений справочников.
+     * Наличие корректных чисел не означает, что все ингредиенты были учтены при записи.
+     * Пустой список, неизвестный тип или повреждённые числа не выдаём за нуль.
+     */
+    fun recordedTotal(items: List<MealItemEntity>): Nutrition? {
+        val active = items.filter { !it.deleted }
+        if (active.isEmpty()) return null
+        val portions = active.map { item ->
+            if (MealItemType.fromCode(item.type) == null || !item.weightG.isFinite() || item.weightG <= 0) return null
+            Nutrition(item.snapshotKcal, item.snapshotProtein, item.snapshotFat, item.snapshotCarbs)
+                .takeIf { it.hasValidMacros() } ?: return null
+        }
+        return portions.fold(Nutrition.ZERO) { acc, n -> acc + n }.takeIf { it.hasValidMacros() }
     }
 
     private fun itemName(item: MealItemEntity, products: Map<String, Product>, versions: Map<String, VersionInfo>) =
@@ -62,6 +80,7 @@ object HistoryDays {
             HistoryMeal(
                 meal.id, meal.eatenAt, list, list.fold(Nutrition.ZERO) { acc, i -> acc + i.nutrition },
                 meal.glucose, meal.insulinDose,
+                recordedTotal = recordedTotal(itemsByMeal[meal.id].orEmpty()),
             )
         }
     }

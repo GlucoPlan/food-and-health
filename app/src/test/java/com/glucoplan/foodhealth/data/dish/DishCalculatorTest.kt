@@ -85,4 +85,20 @@ class DishCalculatorTest {
         assertThat(before.micro).doesNotContainKey("mg")
         assertThat(after.micro["mg"]).isWithin(1e-9).of(200.0)
     }
+    @Test
+    fun `полнота состава варки учитывает отсутствие ингредиента`() {
+        val version = DishVersion(
+            "v", "d", 0, null, null, 300.0,
+            listOf(DishIngredient("1", "гречка", 100.0), DishIngredient("2", "масло", 20.0)),
+        )
+        val all = mapOf("гречка" to buckwheat, "масло" to butter.copy(deleted = true))
+        assertThat(DishCalculator.hasCompleteComposition(version, all)).isTrue()
+        assertThat(DishCalculator.hasCompleteComposition(version, all - "масло")).isFalse()
+        assertThat(DishCalculator.hasCompleteComposition(version.copy(ingredients = emptyList()), all)).isFalse()
+        assertThat(DishCalculator.hasCompleteComposition(version.copy(netWeightG = 0.0), all)).isFalse()
+        assertThat(DishCalculator.hasCompleteComposition(version, all + ("масло" to butter.copy(fat = Double.NaN)))).isFalse()
+        assertThat(DishCalculator.hasCompleteComposition(
+            version.copy(ingredients = listOf(DishIngredient("1", "гречка", Double.POSITIVE_INFINITY))), all,
+        )).isFalse()
+    }
 }

@@ -85,6 +85,7 @@ class DishRepository @Inject constructor(
                 createdAt = version.createdAt,
                 per100 = DishCalculator.per100(version, productById),
                 isCurrent = dish.currentVersionId == version.id,
+                compositionComplete = DishCalculator.hasCompleteComposition(version, productById),
             )
         }.associateBy { it.versionId }
     }

@@ -1,0 +1,32 @@
+name: Проверка изменений
+
+# Без подписи, увеличения версии, записи в main и публикации APK.
+on:
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Android unit tests and shared snapshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-java@v4.7.0
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+      - name: Android unit tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew testReleaseUnitTest
+      - name: Room schema unchanged
+        run: |
+          test -z "$(git status --porcelain app/schemas)"
+      - name: Shared snapshot cases (server)
+        working-directory: server
+        run: python3 -c 'from tests.test_meal_snapshots import test_shared_meal_snapshots; test_shared_meal_snapshots()'
