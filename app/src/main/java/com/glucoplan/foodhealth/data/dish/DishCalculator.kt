@@ -35,6 +35,15 @@ object DishCalculator {
     fun per100(ingredients: List<Pair<Product, Double>>, netWeightG: Double): Nutrition =
         total(ingredients).scaled(100.0 / netWeightG)
 
+    /** Проверяет полноту текущего состава отдельно от прежнего частичного итога. */
+    fun hasCompleteComposition(version: DishVersion, products: Map<String, Product>): Boolean =
+        version.netWeightG.isFinite() && version.netWeightG > 0 &&
+            version.ingredients.isNotEmpty() &&
+            version.ingredients.all { ingredient ->
+                ingredient.weightG.isFinite() && ingredient.weightG > 0 &&
+                    products[ingredient.productId]?.let { Nutrition.per100(it).hasValidMacros() } == true
+            }
+
     /**
      * На 100 г сохранённой варки. Продукты берутся текущие (ТЗ 5.3: дополненный продукт
      * пересчитывает блюдо), удалённые тоже считаются. Продукт, которого нет в базе, пропускается.

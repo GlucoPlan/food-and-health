@@ -14,6 +14,7 @@ class MealCalculatorTest {
     private val soup = VersionInfo(
         versionId = "v1", dishId = "d", dishName = "Суп", dishDeleted = false, createdAt = 5L,
         per100 = Nutrition(kcal = 40.0, protein = 2.0, fat = 1.0, carbs = 6.0), isCurrent = true,
+        compositionComplete = true,
     )
     private val versions = mapOf("v1" to soup)
 
@@ -88,5 +89,55 @@ class MealCalculatorTest {
         ).single()
         assertThat(r.deleted).isTrue()
         assertThat(r.portion!!.kcal).isWithin(1e-9).of(60.0)
+    }
+    @Test
+    fun `энергия белков и жиров из полного смешанного приёма`() {
+        val items = resolve(
+            DraftItem("a", MealItemType.PRODUCT, "молоко", "200"),
+            DraftItem("b", MealItemType.PRODUCT, "хлеб", "", pieces = "1,5"),
+            DraftItem("c", MealItemType.DISH, "v1", "300"),
+        )
+        val total = MealCalculator.completeTotal(items)!!
+        assertThat(total.fatProteinEnergyKcal()!!).isWithin(1e-9).of(4 * 15.6 + 9 * 10.75)
+    }
+
+    @Test
+    fun `неполные позиции не выдаются за полный приём`() {
+        val good = DraftItem("a", MealItemType.PRODUCT, "молоко", "100")
+        assertThat(MealCalculator.completeTotal(emptyList())).isNull()
+        assertThat(MealCalculator.completeTotal(resolve(good, good.copy(key = "b", weight = "")))).isNull()
+        assertThat(MealCalculator.completeTotal(resolve(good, good.copy(key = "b", refId = "нет")))).isNull()
+        val partialDish = MealCalculator.resolve(
+            listOf(DraftItem("a", MealItemType.DISH, "v1", "100")),
+            products, mapOf("v1" to soup.copy(compositionComplete = false)),
+        )
+        // Прежний итог остаётся доступным, новый показатель — нет.
+        assertThat(MealCalculator.total(partialDish).kcal).isEqualTo(40.0)
+        assertThat(MealCalculator.completeTotal(partialDish)).isNull()
+    }
+
+    @Test
+    fun `реальный ноль отличается от неполного состава`() {
+        val water = testProduct("вода", kcal = 0.0, protein = 0.0, fat = 0.0, carbs = 0.0)
+        val items = MealCalculator.resolve(
+            listOf(DraftItem("a", MealItemType.PRODUCT, "вода", "100")),
+            mapOf("вода" to water), emptyMap(),
+        )
+        assertThat(MealCalculator.completeTotal(items)?.fatProteinEnergyKcal()).isEqualTo(0.0)
+        assertThat(Nutrition(protein = 20.0, fat = 10.0).fatProteinEnergyKcal()).isEqualTo(170.0)
+        assertThat(Nutrition(protein = -1.0).fatProteinEnergyKcal()).isNull()
+        assertThat(Nutrition(fat = Double.NaN).fatProteinEnergyKcal()).isNull()
+        assertThat(Nutrition(protein = Double.MAX_VALUE).fatProteinEnergyKcal()).isNull()
+    }
+
+    @Test
+    fun `повреждённый состав не сохраняется как корректный`() {
+        val invalid = MealCalculator.resolve(
+            listOf(DraftItem("a", MealItemType.PRODUCT, "молоко", "100")),
+            mapOf("молоко" to milk.copy(fat = Double.NaN)), emptyMap(),
+        )
+        assertThat(invalid.single().portion).isNull()
+        assertThat(MealCalculator.completeTotal(invalid)).isNull()
+        assertThat(MealValidator.validate(invalid, null, 1000L)).containsKey(MealField.item("a"))
     }
 }

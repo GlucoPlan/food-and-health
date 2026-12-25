@@ -6,6 +6,11 @@ import com.glucoplan.foodhealth.data.dish.VersionInfo
 import com.glucoplan.foodhealth.data.nutrition.Nutrition
 import com.glucoplan.foodhealth.data.testProduct
 import com.google.common.truth.Truth.assertThat
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 import java.util.Calendar
 
@@ -92,5 +97,63 @@ class HistoryDaysTest {
         val days = HistoryDays.group(meals, day = at(27, 15, 30))
         assertThat(days.single().meals.single().id).isEqualTo("m1")
         assertThat(HistoryDays.group(meals, day = at(20, 12))).isEmpty()
+    }
+    @Test
+    fun `снимок отделён от пересчитанной истории`() {
+        val rows = listOf(
+            item("i", "m", "product", "молоко", 200.0, snapshotKcal = 110.0)
+                .copy(snapshotProtein = 20.0, snapshotFat = 10.0, snapshotCarbs = 5.0),
+            item("j", "m", "dish", "v", 100.0, snapshotKcal = 50.0)
+                .copy(snapshotProtein = 2.0, snapshotFat = 3.0, snapshotCarbs = 4.0),
+            item("k", "m", "product", "молоко", 100.0, deleted = true),
+        )
+        val before = HistoryDays.meals(listOf(meal("m", at(28, 9))), rows, products, versions).single()
+        val after = HistoryDays.meals(
+            listOf(meal("m", at(28, 9))), rows,
+            mapOf("молоко" to milk.copy(kcal = 80.0, protein = 12.0)), emptyMap(),
+        ).single()
+        assertThat(before.total.kcal).isNotEqualTo(after.total.kcal)
+        assertThat(before.recordedTotal).isEqualTo(Nutrition(160.0, 22.0, 13.0, 9.0))
+        assertThat(after.recordedTotal).isEqualTo(before.recordedTotal)
+        assertThat(after.recordedTotal?.fatProteinEnergyKcal()).isEqualTo(205.0)
+    }
+
+    @Test
+    fun `недоступный снимок не равен нулевому`() {
+        val row = item("i", "m", "product", "нет", 100.0, snapshotKcal = 0.0)
+        assertThat(HistoryDays.recordedTotal(listOf(row))).isEqualTo(Nutrition.ZERO)
+        assertThat(HistoryDays.recordedTotal(emptyList())).isNull()
+        assertThat(HistoryDays.recordedTotal(listOf(row.copy(deleted = true)))).isNull()
+        assertThat(HistoryDays.recordedTotal(listOf(row.copy(snapshotFat = -1.0)))).isNull()
+        assertThat(HistoryDays.recordedTotal(listOf(row.copy(snapshotProtein = Double.NaN)))).isNull()
+        assertThat(HistoryDays.recordedTotal(listOf(row.copy(type = "unknown")))).isNull()
+    }
+
+    @Test
+    fun `общий с сервером контрольный пример снимка`() {
+        val root = kotlinx.serialization.json.Json.parseToJsonElement(
+            java.io.File("../shared/meal-snapshot-cases.json").readText(),
+        ).jsonObject
+        root.getValue("cases").jsonArray.forEach { case ->
+            val rows = case.jsonObject.getValue("items").jsonArray.mapIndexed { index, element ->
+                val source = element.jsonObject
+                fun number(key: String) = source.getValue(key).jsonPrimitive.double
+                item(
+                    index.toString(), "m", source.getValue("type").jsonPrimitive.content,
+                    "ref", number("weight_g"), number("snapshot_kcal"),
+                    source.getValue("deleted").jsonPrimitive.boolean,
+                ).copy(
+                    snapshotProtein = number("snapshot_protein"),
+                    snapshotFat = number("snapshot_fat"),
+                    snapshotCarbs = number("snapshot_carbs"),
+                )
+            }
+            val expected = case.jsonObject.getValue("expected").jsonObject
+            val total = HistoryDays.recordedTotal(rows)!!
+            assertThat(total.kcal).isWithin(1e-9).of(expected.getValue("kcal").jsonPrimitive.double)
+            assertThat(total.protein).isWithin(1e-9).of(expected.getValue("protein").jsonPrimitive.double)
+            assertThat(total.fat).isWithin(1e-9).of(expected.getValue("fat").jsonPrimitive.double)
+            assertThat(total.carbs).isWithin(1e-9).of(expected.getValue("carbs").jsonPrimitive.double)
+        }
     }
 }

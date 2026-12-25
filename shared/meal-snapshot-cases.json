@@ -1,0 +1,18 @@
+{
+  "cases": [
+    {
+      "name": "mixed: product and dish; deleted entry excluded",
+      "items": [
+        {"type":"product","weight_g":200,"snapshot_kcal":120,"snapshot_protein":6,"snapshot_fat":6.4,"snapshot_carbs":9.4,"deleted":false},
+        {"type":"dish","weight_g":300,"snapshot_kcal":240,"snapshot_protein":14,"snapshot_fat":3.6,"snapshot_carbs":38,"deleted":false},
+        {"type":"product","weight_g":100,"snapshot_kcal":311,"snapshot_protein":11,"snapshot_fat":10,"snapshot_carbs":40,"deleted":true}
+      ],
+      "expected":{"kcal":360,"protein":20,"fat":10,"carbs":47.4}
+    },
+    {
+      "name":"zero is valid",
+      "items":[{"type":"product","weight_g":150,"snapshot_kcal":0,"snapshot_protein":0,"snapshot_fat":0,"snapshot_carbs":0,"deleted":false}],
+      "expected":{"kcal":0,"protein":0,"fat":0,"carbs":0}
+    }
+  ]
+}

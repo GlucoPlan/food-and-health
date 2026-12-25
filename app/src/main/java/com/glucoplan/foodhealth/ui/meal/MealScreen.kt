@@ -109,6 +109,15 @@ fun TotalsBar(state: MealUi, viewModel: MealEditorViewModel, buttons: @Composabl
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (state.rows.isNotEmpty()) {
+                    val energy = state.fatProteinEnergyKcal
+                    Text(
+                        if (energy != null) "Энергия белков и жиров: ${NumberText.format(energy, 0)} ккал"
+                        else "Состав учтён не полностью — энергия белков и жиров недоступна",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Sd1Field("Сахар", "ммоль/л", state.glucose, state.errors[MealField.GLUCOSE], viewModel::onGlucoseChange,
                         Modifier.weight(1f))

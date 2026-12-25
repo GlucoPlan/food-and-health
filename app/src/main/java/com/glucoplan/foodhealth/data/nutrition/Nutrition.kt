@@ -26,6 +26,13 @@ data class Nutrition(
         micro = micro.mapValues { it.value * factor },
     )
 
+    /** Только проверка чисел, не подтверждение правильности исходных данных. */
+    fun hasValidMacros(): Boolean = listOf(kcal, protein, fat, carbs).all { it.isFinite() && it >= 0 }
+
+    /** Энергия белков и жиров (ккал); показатель состава пищи, не расчёт инсулина. */
+    fun fatProteinEnergyKcal(): Double? =
+        if (hasValidMacros()) (4 * protein + 9 * fat).takeIf { it.isFinite() } else null
+
     companion object {
         val ZERO = Nutrition()
 

@@ -51,4 +51,6 @@ data class VersionInfo(
     val createdAt: Long,
     val per100: Nutrition,
     val isCurrent: Boolean,
+    /** Все известные ингредиенты присутствуют, веса и КБЖУ корректны. */
+    val compositionComplete: Boolean = false,
 )
